@@ -261,7 +261,13 @@ export default function ProfileScreen() {
 
         {/* Logout Button */}
         <TouchableOpacity 
-          style={[styles.logoutButton, { backgroundColor: colors.cardBg, borderColor: '#fee2e2' }]} 
+          style={[
+            styles.logoutButton, 
+            { 
+              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.05)', 
+              borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fee2e2' 
+            }
+          ]} 
           onPress={handleLogout}
           disabled={loggingOut}
           activeOpacity={0.7}
@@ -271,7 +277,7 @@ export default function ProfileScreen() {
           ) : (
             <>
               <Ionicons name="log-out-outline" size={20} color="#ef4444" style={{ marginRight: 8 }} />
-              <Text style={styles.logoutText}>{t('profile.logoutBtn')}</Text>
+              <Text style={styles.logoutButtonText}>{t('profile.logoutBtn')}</Text>
             </>
           )}
         </TouchableOpacity>
