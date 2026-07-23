@@ -11,20 +11,25 @@ import {
   Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/lib/api';
 import { useTheme } from '../src/context/ThemeContext';
 
 export default function AddBudgetScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const params = useLocalSearchParams();
+  const isEditing = !!params.id;
+  const budgetId = params.id;
+
+  const { isDark, colors } = useTheme();
   const [categories, setCategories] = useState([]);
-  const [selectedCatId, setSelectedCatId] = useState(null);
+  const [selectedCatId, setSelectedCatId] = useState(params.category_id ? parseInt(params.category_id, 10) : null);
   const [showCatDropdown, setShowCatDropdown] = useState(false);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(params.limit_amount ? String(params.limit_amount) : '');
   const [loadingCats, setLoadingCats] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -33,8 +38,13 @@ export default function AddBudgetScreen() {
         // Filtrar categorías que sean de tipo gasto ('expense')
         const expenseCats = (data || []).filter(c => c.type === 'expense');
         setCategories(expenseCats);
-        if (expenseCats.length > 0) {
+        if (params.category_id) {
+          setSelectedCatId(parseInt(params.category_id, 10));
+        } else if (expenseCats.length > 0 && !selectedCatId) {
           setSelectedCatId(expenseCats[0].id);
+        }
+        if (params.limit_amount && !amount) {
+          setAmount(String(params.limit_amount));
         }
       } catch (error) {
         console.error('Error loading categories:', error);
@@ -64,7 +74,7 @@ export default function AddBudgetScreen() {
         limit_amount: numericAmount
       });
 
-      Alert.alert('Éxito', 'Límite de presupuesto guardado correctamente.', [
+      Alert.alert('Éxito', isEditing ? 'Límite de presupuesto actualizado correctamente.' : 'Límite de presupuesto guardado correctamente.', [
         { text: 'OK', onPress: () => {
           if (router.canGoBack()) {
             router.back();
@@ -79,6 +89,43 @@ export default function AddBudgetScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      '¿Eliminar Presupuesto?',
+      '¿Estás seguro de que deseas eliminar este límite de presupuesto?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await api.delete(`/budgets/${budgetId}`);
+              Alert.alert('Éxito', 'Presupuesto eliminado correctamente.', [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    if (router.canGoBack()) {
+                      router.back();
+                    } else {
+                      router.replace('/(tabs)/home');
+                    }
+                  }
+                }
+              ]);
+            } catch (error) {
+              console.error('Error deleting budget:', error);
+              Alert.alert('Error', error.message || 'No se pudo eliminar el presupuesto.');
+            } finally {
+              setDeleting(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   const selectedCat = categories.find(c => c.id === selectedCatId);
@@ -99,7 +146,9 @@ export default function AddBudgetScreen() {
         >
           <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Límite de Presupuesto</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          {isEditing ? 'Editar Límite' : 'Límite de Presupuesto'}
+        </Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -164,7 +213,7 @@ export default function AddBudgetScreen() {
           <View style={styles.inputGroup}>
             <Text style={[styles.inputLabel, { color: colors.text }]}>Monto Límite Mensual ($) *</Text>
             <TextInput
-  keyboardAppearance={colors.isDark ? 'dark' : 'light'}
+              keyboardAppearance={colors.isDark ? 'dark' : 'light'}
               style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
               value={amount}
               onChangeText={setAmount}
@@ -178,15 +227,42 @@ export default function AddBudgetScreen() {
           <TouchableOpacity 
             style={styles.saveButton} 
             onPress={handleSave} 
-            disabled={saving}
+            disabled={saving || deleting}
             activeOpacity={0.8}
           >
             {saving ? (
               <ActivityIndicator color="#ffffff" size="small" />
             ) : (
-              <Text style={styles.saveButtonText}>Guardar Límite</Text>
+              <Text style={styles.saveButtonText}>
+                {isEditing ? 'Actualizar Límite' : 'Guardar Límite'}
+              </Text>
             )}
           </TouchableOpacity>
+
+          {/* Delete Button (if editing) */}
+          {isEditing && (
+            <TouchableOpacity 
+              style={[
+                styles.deleteButton,
+                { 
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.05)', 
+                  borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fee2e2' 
+                }
+              ]} 
+              onPress={handleDelete} 
+              disabled={saving || deleting}
+              activeOpacity={0.8}
+            >
+              {deleting ? (
+                <ActivityIndicator color="#ef4444" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="trash-outline" size={18} color="#ef4444" style={{ marginRight: 8 }} />
+                  <Text style={styles.deleteButtonText}>Eliminar Presupuesto</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -330,6 +406,22 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: '#ef4444',
+    backgroundColor: 'rgba(239, 68, 68, 0.03)',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  deleteButtonText: {
+    color: '#ef4444',
     fontSize: 15,
     fontWeight: '700',
   },

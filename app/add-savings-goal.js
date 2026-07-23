@@ -11,7 +11,7 @@ import {
   Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/lib/api';
 import { useTheme } from '../src/context/ThemeContext';
@@ -26,12 +26,17 @@ const COLORS = [
 
 export default function AddSavingsGoalScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams();
+  const isEditing = !!params.id;
+  const goalId = params.id;
+
   const { isDark, colors } = useTheme();
-  const [name, setName] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
-  const [currentAmount, setCurrentAmount] = useState('');
-  const [colorTheme, setColorTheme] = useState(COLORS[0].value);
+  const [name, setName] = useState(params.name || '');
+  const [targetAmount, setTargetAmount] = useState(params.target_amount ? String(params.target_amount) : '');
+  const [currentAmount, setCurrentAmount] = useState(params.current_amount ? String(params.current_amount) : '');
+  const [colorTheme, setColorTheme] = useState(params.color_theme || COLORS[0].value);
   const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -57,14 +62,23 @@ export default function AddSavingsGoalScreen() {
 
     setLoading(true);
     try {
-      await api.post('/savings-goals', {
-        name: name.trim(),
-        target_amount: numericTarget,
-        current_amount: numericCurrent,
-        color_theme: colorTheme
-      });
+      if (isEditing) {
+        await api.put(`/savings-goals/${goalId}`, {
+          name: name.trim(),
+          target_amount: numericTarget,
+          current_amount: numericCurrent,
+          color_theme: colorTheme
+        });
+      } else {
+        await api.post('/savings-goals', {
+          name: name.trim(),
+          target_amount: numericTarget,
+          current_amount: numericCurrent,
+          color_theme: colorTheme
+        });
+      }
 
-      Alert.alert('Éxito', 'Meta de ahorro creada correctamente.', [
+      Alert.alert('Éxito', isEditing ? 'Meta de ahorro actualizada correctamente.' : 'Meta de ahorro creada correctamente.', [
         { text: 'OK', onPress: () => {
           if (router.canGoBack()) {
             router.back();
@@ -74,11 +88,48 @@ export default function AddSavingsGoalScreen() {
         }}
       ]);
     } catch (error) {
-      console.error('Error creating savings goal:', error);
-      Alert.alert('Error', error.message || 'No se pudo crear la meta de ahorro.');
+      console.error('Error saving savings goal:', error);
+      Alert.alert('Error', error.message || 'No se pudo guardar la meta de ahorro.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      '¿Eliminar Plan de Ahorro?',
+      '¿Estás seguro de que deseas eliminar este objetivo de ahorro?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await api.delete(`/savings-goals/${goalId}`);
+              Alert.alert('Éxito', 'Plan de ahorro eliminado correctamente.', [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    if (router.canGoBack()) {
+                      router.back();
+                    } else {
+                      router.replace('/(tabs)/home');
+                    }
+                  }
+                }
+              ]);
+            } catch (error) {
+              console.error('Error deleting savings goal:', error);
+              Alert.alert('Error', error.message || 'No se pudo eliminar el plan de ahorro.');
+            } finally {
+              setDeleting(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   return (
@@ -97,7 +148,9 @@ export default function AddSavingsGoalScreen() {
         >
           <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Plan de Ahorro</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          {isEditing ? 'Editar Plan de Ahorro' : 'Plan de Ahorro'}
+        </Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -106,7 +159,7 @@ export default function AddSavingsGoalScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.inputLabel, { color: colors.text }]}>Nombre de la Meta *</Text>
           <TextInput
-  keyboardAppearance={colors.isDark ? 'dark' : 'light'}
+            keyboardAppearance={colors.isDark ? 'dark' : 'light'}
             style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
             value={name}
             onChangeText={setName}
@@ -119,7 +172,7 @@ export default function AddSavingsGoalScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.inputLabel, { color: colors.text }]}>Meta de Ahorro Total ($) *</Text>
           <TextInput
-  keyboardAppearance={colors.isDark ? 'dark' : 'light'}
+            keyboardAppearance={colors.isDark ? 'dark' : 'light'}
             style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
             value={targetAmount}
             onChangeText={setTargetAmount}
@@ -133,7 +186,7 @@ export default function AddSavingsGoalScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.inputLabel, { color: colors.text }]}>Ahorro Inicial / Actual ($)</Text>
           <TextInput
-  keyboardAppearance={colors.isDark ? 'dark' : 'light'}
+            keyboardAppearance={colors.isDark ? 'dark' : 'light'}
             style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
             value={currentAmount}
             onChangeText={setCurrentAmount}
@@ -170,15 +223,42 @@ export default function AddSavingsGoalScreen() {
         <TouchableOpacity 
           style={styles.saveButton} 
           onPress={handleSave} 
-          disabled={loading}
+          disabled={loading || deleting}
           activeOpacity={0.8}
         >
           {loading ? (
             <ActivityIndicator color="#ffffff" size="small" />
           ) : (
-            <Text style={styles.saveButtonText}>Crear Plan</Text>
+            <Text style={styles.saveButtonText}>
+              {isEditing ? 'Actualizar Plan' : 'Crear Plan'}
+            </Text>
           )}
         </TouchableOpacity>
+
+        {/* Delete Button (if editing) */}
+        {isEditing && (
+          <TouchableOpacity 
+            style={[
+              styles.deleteButton,
+              { 
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.05)', 
+                borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#fee2e2' 
+              }
+            ]} 
+            onPress={handleDelete} 
+            disabled={loading || deleting}
+            activeOpacity={0.8}
+          >
+            {deleting ? (
+              <ActivityIndicator color="#ef4444" size="small" />
+            ) : (
+              <>
+                <Ionicons name="trash-outline" size={18} color="#ef4444" style={{ marginRight: 8 }} />
+                <Text style={styles.deleteButtonText}>Eliminar Plan de Ahorro</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -278,6 +358,22 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: '#ef4444',
+    backgroundColor: 'rgba(239, 68, 68, 0.03)',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  deleteButtonText: {
+    color: '#ef4444',
     fontSize: 15,
     fontWeight: '700',
   },

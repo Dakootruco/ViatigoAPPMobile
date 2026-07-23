@@ -47,6 +47,8 @@ export default function HomeScreen() {
 
   // Savings Goal Adjustment Modal States
   const [isSavingsModalVisible, setIsSavingsModalVisible] = useState(false);
+  const [isBudgetsModalVisible, setIsBudgetsModalVisible] = useState(false);
+  const [isSavingsManagementModalVisible, setIsSavingsManagementModalVisible] = useState(false);
   const [selectedSavingsGoal, setSelectedSavingsGoal] = useState(null);
   const [savingsAdjustmentAmount, setSavingsAdjustmentAmount] = useState('');
   const [adjustingSavings, setAdjustingSavings] = useState(false);
@@ -218,6 +220,52 @@ export default function HomeScreen() {
     }
   };
 
+  const handleDeleteBudget = (id) => {
+    Alert.alert(
+      t('home.deleteBudgetTitle'),
+      t('home.deleteBudgetConfirm'),
+      [
+        { text: t('home.cancel'), style: 'cancel' },
+        {
+          text: t('home.deleteBtn'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.delete(`/budgets/${id}`);
+              fetchDashboardData();
+            } catch (error) {
+              console.error('Error deleting budget:', error);
+              Alert.alert(t('home.error'), error.message || 'No se pudo eliminar el presupuesto.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleDeleteSavingsGoal = (id) => {
+    Alert.alert(
+      t('home.deleteSavingsTitle'),
+      t('home.deleteSavingsConfirm'),
+      [
+        { text: t('home.cancel'), style: 'cancel' },
+        {
+          text: t('home.deleteBtn'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.delete(`/savings-goals/${id}`);
+              fetchDashboardData();
+            } catch (error) {
+              console.error('Error deleting savings goal:', error);
+              Alert.alert(t('home.error'), error.message || 'No se pudo eliminar el plan de ahorro.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const summary = dashboardData?.summary || { totalIncome: 0, totalExpenses: 0, balance: 0 };
   const expensesByCategory = dashboardData?.expensesByCategory || [];
   
@@ -325,51 +373,56 @@ export default function HomeScreen() {
         
 
         {/* Limits & Budgets Progress Card */}
-        
-          <View style={[styles.whiteCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+        <TouchableOpacity 
+          style={[styles.whiteCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          activeOpacity={0.85}
+          onPress={() => setIsBudgetsModalVisible(true)}
+        >
+          <View style={styles.sectionHeaderRow}>
             <Text style={[styles.cardSectionTitle, { color: colors.text }]}>{t('home.budgetLimits')}</Text>
-            {budgets.length === 0 ? (
-              <View style={styles.emptyStateBox}>
-                <Ionicons name="options-outline" size={24} color="#94a3b8" style={{ marginBottom: 6 }} />
-                <Text style={[styles.emptyStateTitle, { color: colors.text }]}>{t('home.noBudgets')}</Text>
-                <Text style={[styles.emptyStateSubtitle, { color: colors.subtext }]}>{t('home.noBudgetsDesc')}</Text>
-              </View>
-            ) : (
-              budgetsWithSpent.map((budget, idx) => {
-                const spent = budget.spent || 0;
-                const limit = budget.limit_amount || 1;
-                const progress = Math.min(spent / limit, 1);
-                const progressPercent = progress * 100;
-                
-                return (
-                  <View key={budget.id || idx} style={styles.budgetProgressContainer}>
-                    <View style={styles.mockupProgressBarContainer}>
-                      <View style={styles.mockupProgressBarBg}>
-                        <View style={[styles.mockupProgressBarFill, { width: `${progressPercent}%`, backgroundColor: budget.category_color || '#FB00FF' }]} />
-                        <View style={[styles.mockupProgressBarKnob, { left: `${Math.max(0, Math.min(progressPercent - 3, 95))}%`, borderColor: budget.category_color || '#FB00FF' }]} />
-                      </View>
-                    </View>
-                    
-                    <View style={styles.budgetLabelsRow}>
-                      <Text style={[styles.budgetLabelLeft, { color: colors.subtext }]}>{t('home.limitLabel')} {budget.category_name || t('home.general')}</Text>
-                      <Text style={[styles.budgetLabelRight, { color: colors.text }]}>
-                        {formatCurrency(spent)} / {formatCurrency(limit)}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#FB00FF', marginRight: 4 }}>Gestionar</Text>
+              <Ionicons name="chevron-forward-outline" size={14} color="#FB00FF" />
+            </View>
+          </View>
+          {budgets.length === 0 ? (
+            <View style={styles.emptyStateBox}>
+              <Ionicons name="options-outline" size={24} color="#94a3b8" style={{ marginBottom: 6 }} />
+              <Text style={[styles.emptyStateTitle, { color: colors.text }]}>{t('home.noBudgets')}</Text>
+              <Text style={[styles.emptyStateSubtitle, { color: colors.subtext }]}>{t('home.noBudgetsDesc')}</Text>
+            </View>
+          ) : (
+            budgetsWithSpent.map((budget, idx) => {
+              const spent = budget.spent || 0;
+              const limit = budget.limit_amount || 1;
+              const progress = Math.min(spent / limit, 1);
+              const progressPercent = progress * 100;
+              
+              return (
+                <View key={budget.id || idx} style={styles.budgetProgressContainer}>
+                  <View style={styles.budgetLabelsRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                      <View style={[styles.catDot, { backgroundColor: budget.category_color || '#FB00FF', marginRight: 8 }]} />
+                      <Text style={[styles.budgetLabelLeft, { color: colors.subtext }]} numberOfLines={1}>
+                        {t('home.limitLabel')} {budget.category_name || t('home.general')}
                       </Text>
                     </View>
+                    <Text style={[styles.budgetLabelRight, { color: colors.text }]}>
+                      {formatCurrency(spent)} / {formatCurrency(limit)}
+                    </Text>
                   </View>
-                );
-              })
-            )}
-            <TouchableOpacity 
-              style={styles.limitsButton} 
-              onPress={() => router.push('/add-budget')}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.limitsButtonText}>{t('home.addBudgets')}</Text>
-              <Ionicons name="arrow-forward-outline" size={14} color="#FB00FF" style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
-          </View>
-        
+
+                  <View style={styles.mockupProgressBarContainer}>
+                    <View style={styles.mockupProgressBarBg}>
+                      <View style={[styles.mockupProgressBarFill, { width: `${progressPercent}%`, backgroundColor: budget.category_color || '#FB00FF' }]} />
+                      <View style={[styles.mockupProgressBarKnob, { left: `${Math.max(0, Math.min(progressPercent - 3, 95))}%`, borderColor: budget.category_color || '#FB00FF' }]} />
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </TouchableOpacity>
 
         {/* Transactions Section */}
         <View style={[styles.whiteCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
@@ -424,11 +477,18 @@ export default function HomeScreen() {
         </View>
 
         {/* Savings Goals (Planes de Ahorro) Section */}
-        
-          <View style={[styles.whiteCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-            
-              <Text style={[styles.cardSectionTitle, { color: colors.text }]}>{t('home.savingsPlans')}</Text>
-            
+        <TouchableOpacity 
+          style={[styles.whiteCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          activeOpacity={0.85}
+          onPress={() => setIsSavingsManagementModalVisible(true)}
+        >
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.cardSectionTitle, { color: colors.text }]}>{t('home.savingsPlans')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#FB00FF', marginRight: 4 }}>Gestionar</Text>
+              <Ionicons name="chevron-forward-outline" size={14} color="#FB00FF" />
+            </View>
+          </View>
           {savingsGoals.length === 0 ? (
             <View style={styles.emptyStateBox}>
               <Ionicons name="golf-outline" size={24} color="#94a3b8" style={{ marginBottom: 6 }} />
@@ -443,17 +503,12 @@ export default function HomeScreen() {
               const progressPercent = progress * 100;
               
               return (
-                <TouchableOpacity 
-                  key={goal.id || idx} 
-                  style={styles.savingsGoalItem}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setSelectedSavingsGoal(goal);
-                    setIsSavingsModalVisible(true);
-                  }}
-                >
+                <View key={goal.id || idx} style={styles.savingsGoalItem}>
                   <View style={styles.savingsGoalHeader}>
-                    <Text style={[styles.savingsGoalName, { color: colors.text }]}>{goal.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                      <View style={[styles.catDot, { backgroundColor: goal.color_theme || '#FB00FF', marginRight: 8 }]} />
+                      <Text style={[styles.savingsGoalName, { color: colors.text }]} numberOfLines={1}>{goal.name}</Text>
+                    </View>
                     <Text style={[styles.savingsGoalAmounts, { color: colors.subtext }]}>
                       {formatCurrency(current)} / {formatCurrency(target)}
                     </Text>
@@ -461,20 +516,11 @@ export default function HomeScreen() {
                   <View style={styles.goalProgressBarBg}>
                     <View style={[styles.goalProgressBarFill, { width: `${progressPercent}%`, backgroundColor: goal.color_theme || '#FB00FF' }]} />
                   </View>
-                </TouchableOpacity>
+                </View>
               );
             })
           )}
-
-          <TouchableOpacity 
-            style={styles.limitsButton} 
-            onPress={() => router.push('/add-savings-goal')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.limitsButtonText}>{t('home.addSavings')}</Text>
-            <Ionicons name="arrow-forward-outline" size={14} color="#FB00FF" style={{ marginLeft: 4 }} />
-          </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
         
 
         {/* Padding bottom to avoid cut-off from floating navigation bar */}
@@ -684,6 +730,219 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* Bottom Sheet Modal: Manage Budgets */}
+      <Modal
+        visible={isBudgetsModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsBudgetsModalVisible(false)}
+      >
+        <TouchableOpacity 
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setIsBudgetsModalVisible(false)}
+        >
+          <TouchableOpacity 
+            activeOpacity={1}
+            style={[styles.bottomSheetContainer, { backgroundColor: colors.modalBg, borderColor: colors.border }]}
+          >
+            <View style={styles.bottomSheetDragHandle} />
+            <View style={styles.bottomSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>{t('home.manageBudgetsTitle')}</Text>
+                <Text style={[styles.modalSubtitle, { color: colors.subtext }]}>{t('home.manageBudgetsDesc')}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsBudgetsModalVisible(false)} style={[styles.closeButton, { backgroundColor: colors.buttonNonPinkBg }]}>
+                <Ionicons name="close" size={20} color={colors.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {budgets.length === 0 ? (
+                <View style={[styles.emptyStateBox, { marginVertical: 20 }]}>
+                  <Ionicons name="options-outline" size={28} color="#94a3b8" style={{ marginBottom: 6 }} />
+                  <Text style={[styles.emptyStateTitle, { color: colors.text }]}>{t('home.noBudgets')}</Text>
+                  <Text style={[styles.emptyStateSubtitle, { color: colors.subtext }]}>{t('home.noBudgetsDesc')}</Text>
+                </View>
+              ) : (
+                budgetsWithSpent.map((budget) => {
+                  const spent = budget.spent || 0;
+                  const limit = budget.limit_amount || 1;
+                  const progress = Math.min(spent / limit, 1);
+                  const progressPercent = progress * 100;
+
+                  return (
+                    <View key={budget.id} style={[styles.managementCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+                      <View style={styles.managementCardHeader}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                          <View style={[styles.catDot, { backgroundColor: budget.category_color || '#FB00FF', width: 12, height: 12, borderRadius: 6, marginRight: 8 }]} />
+                          <Text style={[styles.managementCardName, { color: colors.text }]}>
+                            {budget.category_name || t('home.general')}
+                          </Text>
+                        </View>
+                        <Text style={[styles.managementCardAmounts, { color: colors.text }]}>
+                          {formatCurrency(spent)} / {formatCurrency(limit)}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.goalProgressBarBg, { marginVertical: 10 }]}>
+                        <View style={[styles.goalProgressBarFill, { width: `${progressPercent}%`, backgroundColor: budget.category_color || '#FB00FF' }]} />
+                      </View>
+
+                      <View style={styles.managementCardActions}>
+                        <TouchableOpacity
+                          style={[styles.managementActionButton, { backgroundColor: colors.buttonNonPinkBg }]}
+                          onPress={() => {
+                            setIsBudgetsModalVisible(false);
+                            router.push({ pathname: '/add-budget', params: { id: budget.id, category_id: budget.category_id, limit_amount: budget.limit_amount } });
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="pencil-outline" size={15} color={colors.text} style={{ marginRight: 4 }} />
+                          <Text style={[styles.managementActionText, { color: colors.text }]}>Editar</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.managementActionButton, { backgroundColor: colors.isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)' }]}
+                          onPress={() => handleDeleteBudget(budget.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="trash-outline" size={15} color="#ef4444" style={{ marginRight: 4 }} />
+                          <Text style={[styles.managementActionText, { color: '#ef4444' }]}>Eliminar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.modalSubmitButton, { marginTop: 16 }]}
+              onPress={() => {
+                setIsBudgetsModalVisible(false);
+                router.push('/add-budget');
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalSubmitButtonText}>{t('home.addBudgetBtn')}</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Bottom Sheet Modal: Manage Savings Plans */}
+      <Modal
+        visible={isSavingsManagementModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsSavingsManagementModalVisible(false)}
+      >
+        <TouchableOpacity 
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setIsSavingsManagementModalVisible(false)}
+        >
+          <TouchableOpacity 
+            activeOpacity={1}
+            style={[styles.bottomSheetContainer, { backgroundColor: colors.modalBg, borderColor: colors.border }]}
+          >
+            <View style={styles.bottomSheetDragHandle} />
+            <View style={styles.bottomSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>{t('home.manageSavingsTitle')}</Text>
+                <Text style={[styles.modalSubtitle, { color: colors.subtext }]}>{t('home.manageSavingsDesc')}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsSavingsManagementModalVisible(false)} style={[styles.closeButton, { backgroundColor: colors.buttonNonPinkBg }]}>
+                <Ionicons name="close" size={20} color={colors.subtext} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {savingsGoals.length === 0 ? (
+                <View style={[styles.emptyStateBox, { marginVertical: 20 }]}>
+                  <Ionicons name="golf-outline" size={28} color="#94a3b8" style={{ marginBottom: 6 }} />
+                  <Text style={[styles.emptyStateTitle, { color: colors.text }]}>{t('home.noSavings')}</Text>
+                  <Text style={[styles.emptyStateSubtitle, { color: colors.subtext }]}>{t('home.noSavingsDesc')}</Text>
+                </View>
+              ) : (
+                savingsGoals.map((goal) => {
+                  const target = goal.target_amount || 1;
+                  const current = goal.current_amount || 0;
+                  const progress = Math.min(current / target, 1);
+                  const progressPercent = progress * 100;
+
+                  return (
+                    <View key={goal.id} style={[styles.managementCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+                      <View style={styles.managementCardHeader}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                          <View style={[styles.catDot, { backgroundColor: goal.color_theme || '#FB00FF', width: 12, height: 12, borderRadius: 6, marginRight: 8 }]} />
+                          <Text style={[styles.managementCardName, { color: colors.text }]}>{goal.name}</Text>
+                        </View>
+                        <Text style={[styles.managementCardAmounts, { color: colors.text }]}>
+                          {formatCurrency(current)} / {formatCurrency(target)}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.goalProgressBarBg, { marginVertical: 10 }]}>
+                        <View style={[styles.goalProgressBarFill, { width: `${progressPercent}%`, backgroundColor: goal.color_theme || '#FB00FF' }]} />
+                      </View>
+
+                      <View style={styles.managementCardActions}>
+                        <TouchableOpacity
+                          style={[styles.managementActionButton, { backgroundColor: '#FB00FF' }]}
+                          onPress={() => {
+                            setIsSavingsManagementModalVisible(false);
+                            setSelectedSavingsGoal(goal);
+                            setIsSavingsModalVisible(true);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          <Ionicons name="wallet-outline" size={15} color="#ffffff" style={{ marginRight: 4 }} />
+                          <Text style={[styles.managementActionText, { color: '#ffffff' }]}>{t('home.adjustAmountBtn')}</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.managementActionButton, { backgroundColor: colors.buttonNonPinkBg }]}
+                          onPress={() => {
+                            setIsSavingsManagementModalVisible(false);
+                            router.push({ pathname: '/add-savings-goal', params: { id: goal.id, name: goal.name, target_amount: goal.target_amount, current_amount: goal.current_amount, color_theme: goal.color_theme } });
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="pencil-outline" size={15} color={colors.text} style={{ marginRight: 4 }} />
+                          <Text style={[styles.managementActionText, { color: colors.text }]}>Editar</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.managementActionButton, { backgroundColor: colors.isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.08)' }]}
+                          onPress={() => handleDeleteSavingsGoal(goal.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="trash-outline" size={15} color="#ef4444" style={{ marginRight: 4 }} />
+                          <Text style={[styles.managementActionText, { color: '#ef4444' }]}>Eliminar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.modalSubmitButton, { marginTop: 16 }]}
+              onPress={() => {
+                setIsSavingsManagementModalVisible(false);
+                router.push('/add-savings-goal');
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalSubmitButtonText}>{t('home.addSavingsBtn')}</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Slide-based Tutorial Modal */}
@@ -1272,5 +1531,66 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
+  },
+  bottomSheetContainer: {
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    maxHeight: '85%',
+  },
+  bottomSheetDragHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#cbd5e1',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  bottomSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  managementCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 12,
+  },
+  managementCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  managementCardName: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  managementCardAmounts: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  managementCardActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  managementActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+  },
+  managementActionText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
