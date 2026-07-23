@@ -16,14 +16,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
 import { supabase } from '../../src/lib/supabase';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { useLanguage } from '../../src/context/LanguageContext';
 
-GoogleSignin.configure({
-  scopes: ['https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'],
-  iosClientId: '135513074012-46veftktba393418oj1gu9f7ljn7j72m.apps.googleusercontent.com',
-  webClientId: '135513074012-aedvaaqkvndrphrp6saffa8odlc5sgat.apps.googleusercontent.com',
-});
+let GoogleSignin = null;
+let statusCodes = {};
+
+try {
+  const googleModule = require('@react-native-google-signin/google-signin');
+  GoogleSignin = googleModule.GoogleSignin;
+  statusCodes = googleModule.statusCodes || {};
+  if (GoogleSignin && typeof GoogleSignin.configure === 'function') {
+    GoogleSignin.configure({
+      scopes: ['https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'],
+      iosClientId: '135513074012-46veftktba393418oj1gu9f7ljn7j72m.apps.googleusercontent.com',
+      webClientId: '135513074012-aedvaaqkvndrphrp6saffa8odlc5sgat.apps.googleusercontent.com',
+    });
+  }
+} catch (e) {
+  console.log('GoogleSignin disabled or running in Expo Go:', e.message);
+}
 
 export default function LoginScreen() {
   const { isDark, colors } = useTheme();
@@ -82,6 +93,10 @@ export default function LoginScreen() {
 
   const handleGoogleLogin = async () => {
     try {
+      if (!GoogleSignin || typeof GoogleSignin.hasPlayServices !== 'function') {
+        Alert.alert('Expo Go', 'El inicio de sesión nativo con Google requiere una app instalada (Build de Desarrollo), no está disponible en la app genérica Expo Go. Por favor inicia sesión con correo y contraseña.');
+        return;
+      }
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
       
